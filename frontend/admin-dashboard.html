@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Espace Administrateur</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+/* Garde d'accès : seul un token JWT admin valide (émis par POST
+   /api/admin/login au moment de la connexion) permet d'afficher cette
+   page. Sans ce token, redirection immédiate et silencieuse vers la
+   page de connexion publique. Le token lui-même est revérifié par le
+   serveur à chaque appel (GET /api/admin/overview) : le posséder ne
+   suffit pas s'il est expiré ou invalide. */
+if(!sessionStorage.getItem('cineus_admin_token')){
+  window.location.replace('login.html');
+}
+</script>
+</head>
+<body style="background:var(--bg-0);">
+
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <a href="admin-dashboard.html" class="brand"><span>Cine<span class="accent">US</span></span></a>
+    <p style="color:var(--text-2);font-size:.72rem;margin:-8px 0 26px 4px;letter-spacing:1px;">ADMIN CONSOLE</p>
+    <nav class="admin-nav">
+      <a href="#overview" class="nav-tab active" data-tab="overview"><i class="fa-solid fa-chart-line"></i> Vue d'ensemble</a>
+      <a href="#users" class="nav-tab" data-tab="users"><i class="fa-solid fa-users"></i> Utilisateurs</a>
+      <a href="#payments" class="nav-tab" data-tab="payments"><i class="fa-solid fa-credit-card"></i> Paiements</a>
+      <a href="#commissions" class="nav-tab" data-tab="commissions"><i class="fa-solid fa-handshake"></i> Commissions partenaires</a>
+      <a href="#catalog" class="nav-tab" data-tab="catalog"><i class="fa-solid fa-film"></i> Catalogue</a>
+      <a href="#reviews" class="nav-tab" data-tab="reviews"><i class="fa-solid fa-star"></i> Critiques</a>
+      <a href="#messages" class="nav-tab" data-tab="messages"><i class="fa-solid fa-envelope"></i> Messages contact</a>
+      <a href="#newsletter" class="nav-tab" data-tab="newsletter"><i class="fa-solid fa-paper-plane"></i> Newsletter</a>
+    </nav>
+    <div style="margin-top:40px;padding:0 4px;">
+      <button class="btn btn-outline btn-block btn-sm" onclick="adminLogout()"><i class="fa-solid fa-right-from-bracket"></i> Quitter la console</button>
+    </div>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topline">
+      <div>
+        <h1 style="margin:0;font-size:1.6rem;">Console Administrateur</h1>
+        <p style="color:var(--text-2);margin:4px 0 0;font-size:.85rem;">Accès strictement confidentiel — usage unique.</p>
+      </div>
+      <span class="pill pill-premium"><i class="fa-solid fa-shield-halved"></i> Session sécurisée</span>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section id="tab-overview" class="tab-content">
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="label">Utilisateurs totaux</div>
+          <div class="value" id="statUsers">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Membres Premium</div>
+          <div class="value" id="statPremium">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Membres Gratuits</div>
+          <div class="value" id="statFree">–</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Revenus confirmés (FCFA)</div>
+          <div class="value" id="statRevenue">–</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Répartition des abonnements</h3></div>
+        <div style="height:280px;"><canvas id="chartPlans"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Revenus confirmés par offre</h3></div>
+        <div style="height:280px;"><canvas id="chartMethods"></canvas></div>
+      </div>
+    </section>
+
+    <!-- USERS -->
+    <section id="tab-users" class="tab-content hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Tous les utilisateurs</h3>
+          <input type="text" id="userSearch" placeholder="Rechercher par nom ou email..." style="padding:8px 12px;border-radius:8px;background:var(--bg-1);border:1px solid rgba(255,255,255,.1);color:#fff;">
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="admin-table" id="usersTable">
+            <thead><tr><th>Nom</th><th>Email</th><th>Téléphone</th><th>Statut</th><th>Plan</th><th>Inscrit le</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAYMENTS -->
+    <section id="tab-payments" class="tab-content hidden">
+      <div class="panel">
+        <div class="panel-head"><h3>Historique des transactions Premium</h3></div>
+        <div style="overflow-x:auto;">
+          <table class="admin-table">
+            <thead><tr><th>Client</th><th>Plan</th><th>Montant</th><th>Prestataire</th><th>Statut</th><th>Référence</th><th>Date</th></tr></thead>
+            <tbody id="paymentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0;">💰 Compte bancaire de réception des paiements</h3>
+        <p style="color:var(--text-2);font-size:.82rem;">Les coordonnées bancaires ne doivent jamais être affichées dans le code source d'un site — elles sont configurées uniquement côté prestataire de paiement (CinetPay / Monetbil), jamais ici. Les virements réels sont opérés par ce prestataire selon ses délais habituels. Ce tableau de bord assure uniquement le suivi comptable des transactions confirmées par webhook.</p>
+      </div>
+    </section>
+
+    <!-- COMMISSIONS -->
+    <section id="tab-commissions" class="tab-content hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Partenaires & Studios</h3>
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('addPartnerForm').classList.toggle('hidden')"><i class="fa-solid fa-plus"></i> Ajouter un partenaire</button>
+        </div>
+        <form id="addPartnerForm" class="hidden" style="margin-bottom:24px;padding:20px;background:var(--bg-1);border-radius:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div class="form-group"><label>Nom</label><input type="text" id="npName" required></div>
+            <div class="form-group"><label>Type</label><input type="text" id="npType" placeholder="Studio, plateforme..."></div>
+            <div class="form-group"><label>Taux de commission (%)</label><input type="number" id="npRate" value="5" step="0.5"></div>
+            <div class="form-group"><label>Email de contact</label><input type="email" id="npEmail"></div>
+          </div>
+          <button type="submit" class="btn btn-primary">Enregistrer le partenaire</button>
+        </form>
+        <div style="overflow-x:auto;">
+          <table class="admin-table">
+            <thead><tr><th>Partenaire</th><th>Type</th><th>Taux</th><th>Total dû</th><th>Total versé</th><th>Contact</th><th>Statut</th></tr></thead>
+            <tbody id="partnersBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Journal des commissions (à verser manuellement)</h3></div>
+        <p style="color:var(--text-2);font-size:.82rem;margin-top:-8px;">Chaque paiement confirmé par webhook génère automatiquement, côté serveur, une ligne de commission répartie entre les partenaires actifs. Marquez une ligne "Payé" une fois le virement réel effectué depuis votre compte bancaire.</p>
+        <div style="overflow-x:auto;">
+          <table class="admin-table">
+            <thead><tr><th>Partenaire</th><th>Période</th><th>Montant dû</th><th>Statut</th><th>Action</th></tr></thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CATALOG -->
+    <section id="tab-catalog" class="tab-content hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Gestion du catalogue</h3>
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('addTitleForm').classList.toggle('hidden')"><i class="fa-solid fa-plus"></i> Ajouter un titre</button>
+        </div>
+        <form id="addTitleForm" class="hidden" style="margin-bottom:24px;padding:20px;background:var(--bg-1);border-radius:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div class="form-group"><label>Titre (EN)</label><input type="text" id="ntEn" required></div>
+            <div class="form-group"><label>Titre (FR)</label><input type="text" id="ntFr" required></div>
+            <div class="form-group"><label>Type</label>
+              <select id="ntType"><option value="film">Film</option><option value="serie">Série</option></select>
+            </div>
+            <div class="form-group"><label>Studio</label><input type="text" id="ntStudio"></div>
+            <div class="form-group"><label>Affiche (URL)</label><input type="text" id="ntPoster" required></div>
+            <div class="form-group"><label>ID Bande-annonce YouTube</label><input type="text" id="ntTrailer"></div>
+            <div class="form-group"><label>Exclusif Premium ?</label>
+              <select id="ntPremium"><option value="false">Non</option><option value="true">Oui</option></select>
+            </div>
+            <div class="form-group"><label>Statut</label>
+              <select id="ntStatus"><option value="publié">Publié</option><option value="à_venir">À venir</option></select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Enregistrer le titre</button>
+        </form>
+        <div style="overflow-x:auto;">
+          <table class="admin-table">
+            <thead><tr><th>Titre</th><th>Type</th><th>Studio</th><th>Statut</th><th>Premium</th><th>Popularité</th><th></th></tr></thead>
+            <tbody id="catalogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- REVIEWS -->
+    <section id="tab-reviews" class="tab-content hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Critiques éditoriales</h3>
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('addReviewForm').classList.toggle('hidden')"><i class="fa-solid fa-plus"></i> Ajouter une critique</button>
+        </div>
+        <form id="addReviewForm" class="hidden" style="margin-bottom:24px;padding:20px;background:var(--bg-1);border-radius:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div class="form-group" style="grid-column:1/-1;"><label>Titre concerné</label>
+              <select id="nrTitle" required></select>
+            </div>
+            <div class="form-group"><label>Auteur</label><input type="text" id="nrAuthor" value="Rédaction CineUS"></div>
+            <div class="form-group"><label>Note (/5)</label><input type="number" id="nrRating" value="5" min="0" max="5" step="0.5"></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>Commentaire</label><textarea id="nrComment" rows="3" required></textarea></div>
+            <div class="form-group"><label>Réservée Premium ?</label>
+              <select id="nrPremium"><option value="false">Non</option><option value="true">Oui</option></select>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Publier la critique</button>
+        </form>
+        <div id="reviewsBox"></div>
+      </div>
+    </section>
+
+    <!-- MESSAGES -->
+    <section id="tab-messages" class="tab-content hidden">
+      <div class="panel">
+        <div class="panel-head"><h3>Messages reçus via le formulaire de contact</h3></div>
+        <div id="messagesBox"></div>
+      </div>
+    </section>
+
+    <!-- NEWSLETTER -->
+    <section id="tab-newsletter" class="tab-content hidden">
+      <div class="panel">
+        <div class="panel-head"><h3>Abonnés Newsletter</h3></div>
+        <div style="overflow-x:auto;">
+          <table class="admin-table">
+            <thead><tr><th>Email</th><th>Langue</th></tr></thead>
+            <tbody id="newsletterBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+/* ---------- Navigation onglets ---------- */
+document.querySelectorAll('.nav-tab').forEach(link=>{
+  link.addEventListener('click', (e)=>{
+    e.preventDefault();
+    document.querySelectorAll('.nav-tab').forEach(l=>l.classList.remove('active'));
+    link.classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.add('hidden'));
+    document.getElementById('tab-'+link.dataset.tab).classList.remove('hidden');
+  });
+});
+
+let USERS=[], TRANSACTIONS=[], PARTNERS=[], LEDGER=[], TITLES=[], MESSAGES=[], NEWSLETTER=[], REVIEWS=[];
+
+async function loadAll(){
+  let overview;
+  try{
+    overview = await apiFetch('/api/admin/overview', { adminAuth:true, auth:false });
+  }catch(e){
+    if(e.status === 401){ window.location.replace('login.html'); return; }
+    toast('Erreur de chargement du tableau de bord.', 'error');
+    return;
+  }
+  USERS = overview.users||[]; TRANSACTIONS = overview.transactions||[]; PARTNERS = overview.partners||[];
+  LEDGER = overview.commissionLedger||[]; TITLES = overview.titles||[]; MESSAGES = overview.contactMessages||[];
+  NEWSLETTER = overview.newsletter||[]; REVIEWS = overview.reviews||[];
+  renderOverview(); renderUsers(); renderPayments(); renderPartners(); renderLedger();
+  renderCatalog(); renderReviews(); renderMessages(); renderNewsletter(); fillTitleSelect();
+}
+
+function renderOverview(){
+  const premiumCount = USERS.filter(u=>u.is_premium).length;
+  const freeCount = USERS.length - premiumCount;
+  const confirmed = TRANSACTIONS.filter(t=>t.status==='confirmed');
+  const revenue = confirmed.reduce((s,t)=>s+(t.amount||0),0);
+  document.getElementById('statUsers').textContent = USERS.length;
+  document.getElementById('statPremium').textContent = premiumCount;
+  document.getElementById('statFree').textContent = freeCount;
+  document.getElementById('statRevenue').textContent = revenue.toLocaleString('fr-FR');
+
+  new Chart(document.getElementById('chartPlans'), {
+    type:'doughnut',
+    data:{ labels:['Premium','Gratuit'], datasets:[{data:[premiumCount,freeCount], backgroundColor:['#f5c518','#2a3245']}] },
+    options:{plugins:{legend:{labels:{color:'#c7cad1'}}}}
+  });
+
+  const planMap = {};
+  confirmed.forEach(t=>{ planMap[t.plan_id] = (planMap[t.plan_id]||0) + t.amount; });
+  new Chart(document.getElementById('chartMethods'), {
+    type:'bar',
+    data:{ labels:Object.keys(planMap), datasets:[{label:'Revenus (FCFA)', data:Object.values(planMap), backgroundColor:'#f5c518'}] },
+    options:{plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#c7cad1'}},y:{ticks:{color:'#c7cad1'}}}}
+  });
+}
+
+function renderUsers(list){
+  const data = list || USERS;
+  document.querySelector('#usersTable tbody').innerHTML = data.map(u=>`
+    <tr>
+      <td>${u.name||''}</td><td>${u.email||''}</td><td>${u.phone||'-'}</td>
+      <td><span class="pill ${u.status==='bloqué'?'pill-pending':'pill-paid'}">${u.status||'actif'}</span></td>
+      <td><span class="pill ${u.is_premium?'pill-premium':'pill-free'}">${u.is_premium?('Premium · '+ (u.premium_plan||'')):'Gratuit'}</span></td>
+      <td>${u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '-'}</td>
+    </tr>`).join('') || '<tr><td colspan="6" style="color:var(--text-2);">Aucun utilisateur.</td></tr>';
+}
+document.getElementById('userSearch').addEventListener('input', (e)=>{
+  const q = e.target.value.toLowerCase();
+  renderUsers(USERS.filter(u=>(u.name||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q)));
+});
+
+function renderPayments(){
+  document.getElementById('paymentsBody').innerHTML = TRANSACTIONS.map(t=>`
+    <tr>
+      <td>${t.user_name||t.user_email||'-'}</td><td>${t.plan_id}</td><td>${(t.amount||0).toLocaleString('fr-FR')} ${t.currency}</td>
+      <td>${t.provider}</td><td><span class="pill ${t.status==='confirmed'?'pill-paid':t.status==='pending'?'pill-pending':'pill-free'}">${t.status}</span></td>
+      <td style="font-size:.75rem;color:var(--text-2);">${t.provider_transaction_id||t.id}</td>
+      <td>${t.created_at ? new Date(t.created_at).toLocaleDateString('fr-FR') : '-'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" style="color:var(--text-2);">Aucune transaction enregistrée.</td></tr>';
+}
+
+function renderPartners(){
+  document.getElementById('partnersBody').innerHTML = PARTNERS.map(p=>`
+    <tr>
+      <td>${p.name}</td><td>${p.type}</td><td>${p.commission_rate}%</td>
+      <td>${(p.total_earned||0).toLocaleString('fr-FR')} FCFA</td>
+      <td>${(p.total_paid||0).toLocaleString('fr-FR')} FCFA</td>
+      <td style="font-size:.78rem;">${p.contact_email}<br>${p.contact_phone||''}</td>
+      <td><span class="pill ${p.status==='actif'?'pill-paid':'pill-pending'}">${p.status}</span></td>
+    </tr>`).join('') || '<tr><td colspan="7" style="color:var(--text-2);">Aucun partenaire.</td></tr>';
+}
+
+document.getElementById('addPartnerForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  try{
+    await apiFetch('/api/content/partners', { method:'POST', adminAuth:true, auth:false, body:{
+      name: document.getElementById('npName').value,
+      type: document.getElementById('npType').value,
+      commission_rate: parseFloat(document.getElementById('npRate').value)||5,
+      contact_email: document.getElementById('npEmail').value,
+    }});
+    toast('Partenaire ajouté.');
+    document.getElementById('addPartnerForm').reset();
+    document.getElementById('addPartnerForm').classList.add('hidden');
+    loadAll();
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+});
+
+function renderLedger(){
+  document.getElementById('ledgerBody').innerHTML = LEDGER.map(l=>`
+    <tr>
+      <td>${l.partner_name}</td><td>${l.period}</td>
+      <td>${(l.amount_due||0).toLocaleString('fr-FR')} FCFA</td>
+      <td><span class="pill ${l.status==='payé'?'pill-paid':'pill-pending'}">${l.status}</span></td>
+      <td>${l.status==='en_attente' ? `<button class="btn btn-sm btn-outline" onclick="markPaid('${l.id}')">Marquer payé</button>` : '✅'}</td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--text-2);">Aucune commission enregistrée.</td></tr>';
+}
+
+async function markPaid(ledgerId){
+  const ref = prompt('Référence du virement bancaire effectué :', 'VIR-'+Date.now());
+  if(ref===null) return;
+  try{
+    await apiFetch(`/api/content/commission-ledger/${ledgerId}/mark-paid`, { method:'PATCH', adminAuth:true, auth:false, body:{ bank_ref: ref } });
+    toast('Commission marquée comme payée.');
+    loadAll();
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+}
+
+function renderCatalog(){
+  document.getElementById('catalogBody').innerHTML = TITLES.map(t=>`
+    <tr>
+      <td>${t.title_fr||t.title_en}</td><td>${t.type}</td><td>${t.studio||'-'}</td>
+      <td><span class="pill ${t.status==='à_venir'?'pill-pending':'pill-paid'}">${t.status}</span></td>
+      <td>${t.premium_exclusive?'👑 Oui':'Non'}</td><td>${t.popularity||0}</td>
+      <td><button class="btn btn-sm btn-outline" onclick="deleteTitle('${t.id}')"><i class="fa-solid fa-trash"></i></button></td>
+    </tr>`).join('') || '<tr><td colspan="7" style="color:var(--text-2);">Catalogue vide.</td></tr>';
+}
+async function deleteTitle(id){
+  if(!confirm('Supprimer ce titre ?')) return;
+  try{
+    await apiFetch(`/api/content/titles/${id}`, { method:'DELETE', adminAuth:true, auth:false });
+    toast('Titre supprimé.'); loadAll();
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+}
+
+document.getElementById('addTitleForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  try{
+    await apiFetch('/api/content/titles', { method:'POST', adminAuth:true, auth:false, body:{
+      title_en:document.getElementById('ntEn').value, title_fr:document.getElementById('ntFr').value,
+      type:document.getElementById('ntType').value, studio:document.getElementById('ntStudio').value,
+      poster_url:document.getElementById('ntPoster').value, backdrop_url:document.getElementById('ntPoster').value,
+      trailer_id:document.getElementById('ntTrailer').value,
+      premium_exclusive: document.getElementById('ntPremium').value==='true',
+      status: document.getElementById('ntStatus').value,
+      genres:[], rating:0, popularity:50,
+      synopsis_en:'', synopsis_fr:'', affiliate_platform:'', affiliate_url:'', partner_id:''
+    }});
+    toast('Titre ajouté avec succès.');
+    document.getElementById('addTitleForm').reset();
+    document.getElementById('addTitleForm').classList.add('hidden');
+    loadAll();
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+});
+
+function fillTitleSelect(){
+  const sel = document.getElementById('nrTitle');
+  sel.innerHTML = TITLES.map(t=>`<option value="${t.id}" data-name="${t.title_fr||t.title_en}">${t.title_fr||t.title_en}</option>`).join('');
+}
+
+function renderReviews(){
+  document.getElementById('reviewsBox').innerHTML = REVIEWS.map(r=>`
+    <div class="review-card" style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start;">
+      <div>
+        <div class="review-head"><strong>${r.title_name||r.title_id}</strong> ${r.premium_only ? '<span class="badge badge-gold" style="margin-left:6px;">👑 Premium</span>' : ''}</div>
+        <p style="color:var(--text-1);margin:4px 0 0;font-size:.9rem;">${r.comment}</p>
+        <span style="font-size:.75rem;color:var(--text-2);">${r.author_name} — ${r.rating}/5</span>
+      </div>
+      <button class="btn btn-sm btn-outline" onclick="deleteReview('${r.id}')"><i class="fa-solid fa-trash"></i></button>
+    </div>`).join('') || '<p style="color:var(--text-2);">Aucune critique publiée.</p>';
+}
+
+document.getElementById('addReviewForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const sel = document.getElementById('nrTitle');
+  const opt = sel.options[sel.selectedIndex];
+  try{
+    await apiFetch('/api/content/reviews', { method:'POST', adminAuth:true, auth:false, body:{
+      title_id: sel.value, title_name: opt ? opt.dataset.name : '',
+      author_name: document.getElementById('nrAuthor').value || 'Rédaction CineUS',
+      rating: parseFloat(document.getElementById('nrRating').value)||5,
+      comment: document.getElementById('nrComment').value,
+      premium_only: document.getElementById('nrPremium').value==='true',
+    }});
+    toast('Critique publiée.');
+    document.getElementById('addReviewForm').reset();
+    document.getElementById('addReviewForm').classList.add('hidden');
+    loadAll();
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+});
+
+async function deleteReview(id){
+  if(!confirm('Supprimer cette critique ?')) return;
+  try{
+    await apiFetch(`/api/content/reviews/${id}`, { method:'DELETE', adminAuth:true, auth:false });
+    toast('Critique supprimée.'); loadAll();
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+}
+
+function renderMessages(){
+  document.getElementById('messagesBox').innerHTML = MESSAGES.map(m=>`
+    <div class="review-card">
+      <div class="review-head"><strong>${m.name} — ${m.subject}</strong><span style="font-size:.75rem;color:var(--text-2);">${m.email}</span></div>
+      <p style="color:var(--text-1);margin:0;">${m.message}</p>
+    </div>`).join('') || '<p style="color:var(--text-2);">Aucun message reçu.</p>';
+}
+
+function renderNewsletter(){
+  document.getElementById('newsletterBody').innerHTML = NEWSLETTER.map(n=>`
+    <tr><td>${n.email}</td><td>${n.lang}</td></tr>`).join('') || '<tr><td colspan="2" style="color:var(--text-2);">Aucun abonné.</td></tr>';
+}
+
+loadAll();
+</script>
+</body>
+</html>

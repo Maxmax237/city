@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offres Premium — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<header class="page-header center">
+  <div class="container">
+    <h1><span data-i18n="premium_title">Débloquez l'expérience Premium</span> 👑</h1>
+    <p data-i18n="premium_text">Bandes-annonces en avant-première 48h, critiques exclusives, zéro publicité, quiz réservés et bien plus.</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="container">
+    <div class="plans-grid" id="plansGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;">
+      <!-- Les 5 offres (essai gratuit, journalier, hebdomadaire, mensuel, annuel) sont injectées ici depuis l'API -->
+    </div>
+
+    <div id="successBox" class="hidden" style="max-width:520px;margin:40px auto;text-align:center;">
+      <div style="font-size:3rem;">🎉</div>
+      <h3 style="margin:10px 0;">Bienvenue dans Premium !</h3>
+      <p style="color:var(--text-2);" id="successDetail">Ton compte a été mis à niveau avec succès.</p>
+      <a href="profile.html" class="btn btn-primary" style="margin-top:16px;">Voir mon profil</a>
+    </div>
+
+    <p style="font-size:.78rem;color:var(--text-2);margin-top:30px;text-align:center;max-width:600px;margin-left:auto;margin-right:auto;">
+      En souscrivant, tu acceptes nos <a href="cgv.html" class="text-gold">Conditions Générales de Vente</a>.
+      Le paiement (Mobile Money : MTN, Orange, Moov... ou carte bancaire) se fait sur la page sécurisée de notre
+      prestataire de paiement — jamais sur ce site directement.
+    </p>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('premium');
+
+const PLAN_LABELS = {
+  essai_gratuit: { icon:'🎁', tag:'' },
+  journalier: { icon:'📅', tag:'' },
+  hebdomadaire: { icon:'🗓️', tag:'' },
+  mensuel: { icon:'👑', tag:'Populaire' },
+  annuel: { icon:'⭐', tag:'Économisez' },
+};
+
+function formatPrice(plan){
+  if(plan.price === 0) return getLang()==='en' ? 'Free' : 'Gratuit';
+  return `${plan.price.toLocaleString('fr-FR')} FCFA`;
+}
+function formatDuration(plan){
+  const h = plan.durationHours;
+  if(h <= 24) return getLang()==='en' ? '/ 24h' : '/ 24h';
+  if(h <= 24*7) return getLang()==='en' ? '/ week' : '/ semaine';
+  if(h <= 24*31) return getLang()==='en' ? '/ month' : '/ mois';
+  return getLang()==='en' ? '/ year' : '/ an';
+}
+
+async function loadPlans(){
+  let plans = [];
+  try{
+    const res = await apiFetch('/api/payments/plans', { auth:false });
+    plans = res.plans || [];
+  }catch(e){
+    document.getElementById('plansGrid').innerHTML = `<p style="color:var(--text-2);grid-column:1/-1;text-align:center;">
+      Impossible de charger les offres pour le moment. Vérifie que le backend est bien démarré (voir js/config.js).
+    </p>`;
+    return;
+  }
+
+  document.getElementById('plansGrid').innerHTML = plans.map(plan=>{
+    const meta = PLAN_LABELS[plan.id] || { icon:'🎬', tag:'' };
+    return `
+    <div class="plan-card${plan.id==='mensuel' ? ' highlight' : ''}" id="plan-${plan.id}">
+      ${meta.tag ? `<span class="plan-badge">${meta.tag}</span>` : ''}
+      <h3>${meta.icon} ${plan.label}</h3>
+      <div class="plan-price">${formatPrice(plan)} <span>${plan.price>0?formatDuration(plan):''}</span></div>
+      <ul class="plan-list">
+        <li><i class="fa-solid fa-circle-check"></i> <span>Accès Premium ${plan.durationHours<=24?'pendant 24h':plan.durationHours<=24*7?'pendant 7 jours':plan.durationHours<=24*31?'pendant 1 mois':'pendant 1 an'}</span></li>
+        <li><i class="fa-solid fa-circle-check"></i> <span>${plan.dailyLimit ? plan.dailyLimit+' contenus premium / jour' : 'Accès illimité au contenu Premium'}</span></li>
+        <li><i class="fa-solid fa-circle-check"></i> <span>Critiques exclusives de la rédaction</span></li>
+        ${plan.oncePerAccount ? '<li><i class="fa-solid fa-circle-info"></i> <span style="color:var(--text-2);">Valable une seule fois par compte</span></li>' : ''}
+      </ul>
+      <button class="btn ${plan.id==='mensuel'?'btn-primary':'btn-outline'} btn-block" onclick="choosePlan('${plan.id}')">
+        ${plan.price===0 ? "Essayer gratuitement" : "Devenir Premium"}
+      </button>
+    </div>`;
+  }).join('');
+}
+
+async function choosePlan(planId){
+  const user = getCurrentUser();
+  if(!user){
+    toast(getLang()==='en' ? 'Please log in first' : 'Veuillez vous connecter avant de souscrire', 'error');
+    setTimeout(()=>window.location.href='login.html?redirect=premium', 1200);
+    return;
+  }
+
+  try{
+    const result = await apiFetch('/api/payments/checkout', { method:'POST', body:{ plan_id: planId } });
+
+    if(!result.requiresPayment){
+      // Essai gratuit : déjà activé côté serveur
+      updateCachedUser(result.user);
+      document.getElementById('successDetail').textContent =
+        "Ton essai gratuit est actif. Profite dès maintenant de tous les avantages Premium.";
+      document.getElementById('successBox').classList.remove('hidden');
+      document.getElementById('successBox').scrollIntoView({behavior:'smooth'});
+      return;
+    }
+
+    // Redirection vers la page de paiement sécurisée du prestataire
+    // (CinetPay ou Monetbil selon la configuration du backend).
+    window.location.href = result.paymentUrl;
+  }catch(err){
+    toast(err.message || (getLang()==='en' ? 'Payment error, please try again.' : 'Erreur de paiement, réessaie.'), 'error');
+  }
+}
+
+/* Note : le prestataire de paiement redirige l'utilisateur vers
+   profile.html?payment=return&tx=... une fois le paiement effectué.
+   C'est là (pas ici) que la confirmation est vérifiée — voir profile.html. */
+
+loadPlans();
+</script>
+</body>
+</html>

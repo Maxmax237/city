@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Communauté & Avis — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<header class="page-header center">
+  <div class="container">
+    <h1>💬 <span data-i18n="community_title">Communauté & Avis</span></h1>
+    <p data-i18n="community_sub">Découvrez ce que la communauté pense des dernières sorties</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="container" style="max-width:800px;">
+    <div id="reviewsList"></div>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('community');
+
+async function loadReviews(){
+  const lang = getLang();
+  let reviews = [];
+  try{
+    const res = await apiFetch('/api/content/reviews?limit=100');
+    reviews = res.data || [];
+  }catch(e){}
+
+  const el = document.getElementById('reviewsList');
+  if(reviews.length===0){ el.innerHTML = `<p style="color:var(--text-2)">Aucun avis publié pour le moment.</p>`; return; }
+
+  el.innerHTML = reviews.map(r=>{
+    if(r.locked){
+      return `
+      <div class="locked-box" style="margin-bottom:16px;">
+        <i class="fa-solid fa-lock text-gold" style="font-size:1.6rem;margin-bottom:10px;"></i>
+        <h4>${r.title_name}</h4>
+        <p style="color:var(--text-2);margin:8px 0 16px;" data-i18n="review_locked_text">Abonnez-vous pour lire les critiques exclusives de notre rédaction.</p>
+        <a href="premium.html" class="btn btn-primary btn-sm" data-i18n="review_locked_cta">Débloquer avec Premium</a>
+      </div>`;
+    }
+    return `
+    <div class="review-card">
+      <div class="review-head">
+        <div><strong>${r.title_name}</strong><div style="color:var(--text-2);font-size:.78rem;">${r.author_name}</div></div>
+        <span class="stars">${'★'.repeat(Math.round(r.rating))}${'☆'.repeat(5-Math.round(r.rating))}</span>
+      </div>
+      <p style="color:var(--text-1);font-size:.92rem;margin:0;">${r.comment}</p>
+    </div>`;
+  }).join('');
+}
+
+document.addEventListener('langchange', loadReviews);
+loadReviews();
+</script>
+</body>
+</html>

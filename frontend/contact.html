@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<header class="page-header center">
+  <div class="container">
+    <h1 data-i18n="contact_title">Contactez-nous</h1>
+    <p data-i18n="contact_sub">Une question, un partenariat, une remarque ? Écrivez-nous.</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="container" style="display:grid;grid-template-columns:1.2fr 1fr;gap:40px;max-width:1000px;">
+    <div class="panel">
+      <div class="alert alert-success" id="successMsg" data-i18n="contact_sent"></div>
+      <form id="contactForm">
+        <div class="form-group">
+          <label data-i18n="contact_name">Nom complet</label>
+          <input type="text" id="cName" required>
+        </div>
+        <div class="form-group">
+          <label data-i18n="contact_email">Email</label>
+          <input type="email" id="cEmail" required>
+        </div>
+        <div class="form-group">
+          <label data-i18n="contact_subject">Sujet</label>
+          <input type="text" id="cSubject" required>
+        </div>
+        <div class="form-group">
+          <label data-i18n="contact_message">Message</label>
+          <textarea id="cMessage" rows="5" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="contact_send">Envoyer le message</button>
+      </form>
+    </div>
+    <div>
+      <div class="panel">
+        <h4 style="margin-top:0;">📞 Téléphone</h4>
+        <p style="color:var(--text-1);"><a href="tel:+237692030989">+237 692 030 989</a></p>
+        <h4>✉️ Email</h4>
+        <p style="color:var(--text-1);"><a href="mailto:ikenghengadavid@gmail.com">ikenghengadavid@gmail.com</a></p>
+        <h4>📍 Localisation</h4>
+        <p style="color:var(--text-1);">Cameroun</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('contact');
+
+document.getElementById('contactForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  try{
+    await apiFetch('/api/content/contact', { method:'POST', auth:false, body:{
+      name: document.getElementById('cName').value,
+      email: document.getElementById('cEmail').value,
+      subject: document.getElementById('cSubject').value,
+      message: document.getElementById('cMessage').value,
+    }});
+    document.getElementById('successMsg').classList.add('show');
+    document.getElementById('contactForm').reset();
+    setTimeout(()=>document.getElementById('successMsg').classList.remove('show'), 4000);
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon compte — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<section class="section">
+  <div class="container" style="max-width:900px;">
+    <div id="pendingBox" class="hidden panel center">
+      <i class="fa-solid fa-spinner fa-spin text-gold" style="font-size:1.6rem;"></i>
+      <p style="margin-top:10px;color:var(--text-1);">Vérification de ton paiement en cours...</p>
+    </div>
+
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;">
+      <div style="display:flex;align-items:center;gap:18px;">
+        <div class="avatar-badge" style="width:64px;height:64px;font-size:1.5rem;" id="avatarBig"></div>
+        <div>
+          <h2 id="profileName" style="margin:0 0 4px;"></h2>
+          <p style="color:var(--text-2);margin:0;font-size:.9rem;" id="profileEmail"></p>
+        </div>
+      </div>
+      <span id="statusPill" class="pill pill-free">Gratuit</span>
+    </div>
+
+    <div class="panel" id="premiumPanel"></div>
+
+    <div class="panel">
+      <div class="panel-head"><h3><i class="fa-regular fa-bookmark text-gold"></i> Ma liste</h3></div>
+      <div class="grid-cards" id="watchlistGrid" style="grid-template-columns:repeat(5,1fr);"></div>
+      <p id="emptyWatchlist" style="display:none;color:var(--text-2);">Votre liste est vide pour le moment.</p>
+    </div>
+
+    <button class="btn btn-outline" onclick="logoutUser()"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="nav_logout">Déconnexion</span></button>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('');
+let user = getCurrentUser();
+if(!user){ window.location.href='login.html'; }
+
+const PLAN_LABELS = {
+  aucun:'Aucun', essai_gratuit:'Essai gratuit', journalier:'Journalier',
+  hebdomadaire:'Hebdomadaire', mensuel:'Mensuel', annuel:'Annuel'
+};
+
+function render(){
+  document.getElementById('avatarBig').textContent = (user.name||'U').split(' ').map(s=>s[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('profileName').textContent = user.name;
+  document.getElementById('profileEmail').textContent = user.email;
+  const pill = document.getElementById('statusPill');
+  if(user.is_premium){
+    pill.textContent = 'Premium'; pill.className='pill pill-premium';
+  } else {
+    pill.textContent = 'Gratuit'; pill.className='pill pill-free';
+  }
+
+  const panel = document.getElementById('premiumPanel');
+  if(user.is_premium){
+    const expiry = user.premium_until ? formatDate(user.premium_until, getLang()) : '-';
+    panel.innerHTML = `
+      <div class="panel-head"><h3>👑 Accès Premium actif</h3></div>
+      <p style="color:var(--text-1);">Plan : <strong>${PLAN_LABELS[user.premium_plan]||user.premium_plan}</strong></p>
+      <p style="color:var(--text-1);">Expire le : <strong>${expiry}</strong></p>
+      <p style="color:var(--text-2);font-size:.88rem;">Merci de faire partie de la communauté CineUS Premium !</p>
+      <a href="premium.html" class="btn btn-outline btn-sm" style="margin-top:8px;">Changer d'offre</a>
+    `;
+  }else{
+    panel.innerHTML = `
+      <div class="panel-head"><h3>🔓 Passez à l'offre Premium</h3></div>
+      <p style="color:var(--text-2);margin-bottom:16px;">Débloquez les avant-premières, critiques exclusives et bien plus.</p>
+      <a href="premium.html" class="btn btn-primary"><i class="fa-solid fa-crown"></i> Devenir Premium</a>
+    `;
+  }
+}
+
+async function loadWatchlist(){
+  try{
+    const res = await apiFetch('/api/content/watchlist');
+    const items = res.data || [];
+    const el = document.getElementById('watchlistGrid');
+    document.getElementById('emptyWatchlist').style.display = items.length===0 ? 'block':'none';
+    el.innerHTML = items.map(item=>`
+      <a href="title.html?id=${item.title_id}" class="card">
+        <div class="card-poster"><img src="${item.poster_url}" alt="${item.title_name}"></div>
+        <div class="card-body"><h3 class="card-title">${item.title_name}</h3></div>
+      </a>
+    `).join('');
+  }catch(e){}
+}
+
+/* ---------- Confirmation de paiement au retour du prestataire ----------
+   Le backend a déjà vérifié le paiement via webhook avant que
+   l'utilisateur ne revienne ici : on interroge juste le statut de la
+   transaction pour afficher la confirmation (le webhook peut arriver
+   quelques secondes après la redirection). */
+async function handlePaymentReturn(){
+  const params = new URLSearchParams(window.location.search);
+  if(params.get('payment') !== 'return' || !params.get('tx')) return false;
+  const txId = params.get('tx');
+
+  document.getElementById('pendingBox').classList.remove('hidden');
+
+  for(let attempt=0; attempt<8; attempt++){
+    try{
+      const { transaction } = await apiFetch(`/api/payments/status/${txId}`);
+      if(transaction.status === 'confirmed'){
+        user = await refreshCurrentUser();
+        document.getElementById('pendingBox').classList.add('hidden');
+        toast(getLang()==='en' ? 'Payment confirmed — welcome to Premium!' : 'Paiement confirmé — bienvenue dans Premium !');
+        render();
+        return true;
+      }
+      if(transaction.status === 'failed'){
+        document.getElementById('pendingBox').classList.add('hidden');
+        toast(getLang()==='en' ? 'Payment was not successful.' : "Le paiement n'a pas abouti.", 'error');
+        return true;
+      }
+    }catch(e){ /* on retente */ }
+    await new Promise(r=>setTimeout(r, 2500));
+  }
+  document.getElementById('pendingBox').classList.add('hidden');
+  toast(getLang()==='en' ? 'Still confirming your payment — refresh in a moment.' : 'Confirmation en cours — actualise la page dans un instant.', 'error');
+  return true;
+}
+
+(async () => {
+  render();
+  await handlePaymentReturn();
+  const fresh = await refreshCurrentUser();
+  if(fresh){ user = fresh; render(); }
+  loadWatchlist();
+})();
+</script>
+</body>
+</html>

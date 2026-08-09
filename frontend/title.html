@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fiche — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<section class="title-hero" id="titleHero">
+  <div class="title-hero-bg" id="titleHeroBg"></div>
+  <div class="title-hero-fade"></div>
+  <div class="container title-hero-inner">
+    <img id="titlePoster" class="title-poster" src="" alt="">
+    <div class="title-info">
+      <div class="title-badges" id="titleBadges"></div>
+      <h1 id="titleName">Chargement...</h1>
+      <div class="hero-meta" id="titleMeta"></div>
+      <p style="color:var(--text-1);max-width:620px;" id="titleStudio"></p>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container" style="max-width:900px;">
+    <p id="titleSynopsis" style="color:var(--text-1);font-size:1.02rem;margin-bottom:26px;"></p>
+
+    <div class="trailer-wrap" id="trailerWrap"></div>
+
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:40px;">
+      <a href="#" id="affiliateBtn" target="_blank" class="btn btn-primary"><i class="fa-solid fa-tv"></i> <span id="affiliateLabel"></span></a>
+      <button class="btn btn-outline" onclick="addToWatchlist()"><i class="fa-regular fa-bookmark"></i> <span data-i18n="hero_add">Ajouter à ma liste</span></button>
+    </div>
+
+    <h3 style="font-size:1.3rem;margin-bottom:16px;">⭐ Critiques & Avis</h3>
+    <div id="reviewsBox"></div>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('catalog');
+
+const id = new URLSearchParams(window.location.search).get('id');
+let currentItem = null;
+
+async function loadTitle(){
+  if(!id){ window.location.href='catalog.html'; return; }
+  try{
+    currentItem = await apiFetch(`/api/content/titles/${id}`, { auth:false });
+  }catch(e){ window.location.href='catalog.html'; return; }
+  render();
+  loadReviews();
+}
+
+function render(){
+  const lang = getLang();
+  const item = currentItem;
+  document.title = (lang==='en'?item.title_en:item.title_fr) + ' — CineUS Premium';
+  document.getElementById('titleHeroBg').style.backgroundImage = `url(${item.backdrop_url})`;
+  document.getElementById('titlePoster').src = item.poster_url;
+  document.getElementById('titleName').textContent = lang==='en' ? item.title_en : item.title_fr;
+  document.getElementById('titleStudio').textContent = item.studio;
+  document.getElementById('titleSynopsis').textContent = lang==='en' ? item.synopsis_en : item.synopsis_fr;
+
+  document.getElementById('titleMeta').innerHTML = `
+    <span><i class="fa-solid fa-star text-gold"></i> ${item.rating}/5</span>
+    <span><i class="fa-regular fa-calendar"></i> ${formatDate(item.release_date, lang)}</span>
+    <span><i class="fa-solid fa-film"></i> ${(item.genres||[]).join(', ')}</span>
+  `;
+
+  let badges = `<span class="badge">${item.type==='film' ? (lang==='en'?'Movie':'Film') : (lang==='en'?'TV Series':'Série')}</span>`;
+  if(item.status==='à_venir') badges += `<span class="badge" style="background:#3d7bfd;border:none;">${t('upcoming_tag')}</span>`;
+  if(item.premium_exclusive) badges += `<span class="badge badge-gold"><i class="fa-solid fa-crown"></i> ${t('premium_only_tag')}</span>`;
+  document.getElementById('titleBadges').innerHTML = badges;
+
+  document.getElementById('trailerWrap').innerHTML = `<iframe src="https://www.youtube.com/embed/${item.trailer_id}" title="Trailer" allowfullscreen></iframe>`;
+
+  document.getElementById('affiliateBtn').href = item.affiliate_url;
+  document.getElementById('affiliateLabel').textContent = (lang==='en' ? 'Watch on ' : 'Voir sur ') + item.affiliate_platform;
+}
+
+async function loadReviews(){
+  let reviews = [];
+  try{
+    const res = await apiFetch(`/api/content/reviews?title_id=${encodeURIComponent(id)}`);
+    reviews = res.data || [];
+  }catch(e){}
+
+  const lang = getLang();
+  const box = document.getElementById('reviewsBox');
+
+  if(reviews.length===0){
+    box.innerHTML = `<p style="color:var(--text-2)">${lang==='en'?'No reviews yet for this title.':'Aucune critique pour ce titre pour le moment.'}</p>`;
+    return;
+  }
+
+  box.innerHTML = reviews.map(r=>{
+    if(r.locked){
+      return `
+      <div class="locked-box" style="margin-bottom:14px;">
+        <i class="fa-solid fa-lock text-gold" style="font-size:1.6rem;margin-bottom:10px;"></i>
+        <h4 data-i18n="review_locked_title">Contenu réservé aux membres Premium</h4>
+        <p style="color:var(--text-2);margin-bottom:16px;" data-i18n="review_locked_text">Abonnez-vous pour lire les critiques exclusives de notre rédaction.</p>
+        <a href="premium.html" class="btn btn-primary btn-sm" data-i18n="review_locked_cta">Débloquer avec Premium</a>
+      </div>`;
+    }
+    return `
+    <div class="review-card">
+      <div class="review-head">
+        <strong>${r.author_name}</strong>
+        <span class="stars">${'★'.repeat(Math.round(r.rating))}${'☆'.repeat(5-Math.round(r.rating))}</span>
+      </div>
+      <p style="color:var(--text-1);font-size:.92rem;margin:0;">${r.comment}</p>
+    </div>`;
+  }).join('');
+}
+
+async function addToWatchlist(){
+  const user = getCurrentUser();
+  if(!user){ toast(getLang()==='en'?'Please log in first':'Veuillez vous connecter', 'error'); setTimeout(()=>window.location.href='login.html', 1200); return; }
+  try{
+    await apiFetch('/api/content/watchlist', { method:'POST', body:{
+      title_id:id, title_name: currentItem.title_en, poster_url: currentItem.poster_url
+    }});
+    toast(getLang()==='en'?'Added to your list!':'Ajouté à votre liste !');
+  }catch(e){ toast(e.message || 'Erreur','error'); }
+}
+
+document.addEventListener('langchange', ()=>{ render(); loadReviews(); });
+loadTitle();
+</script>
+</body>
+</html>

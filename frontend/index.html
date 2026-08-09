@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineUS Premium — Films & Séries Américaines en Exclusivité</title>
+<meta name="description" content="Le site de référence pour l'actualité des films et séries américaines : bandes-annonces en avant-première, critiques exclusives et calendrier des sorties US.">
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="hero-bg" id="heroBg"></div>
+  <div class="hero-fade"></div>
+  <div class="container hero-content" id="heroContent">
+    <span class="hero-badge"><i class="fa-solid fa-bolt"></i> <span data-i18n="hero_badge">Avant-première exclusive</span></span>
+    <h1 class="hero-title" id="heroTitle">Chargement...</h1>
+    <div class="hero-meta" id="heroMeta"></div>
+    <p class="hero-desc" id="heroDesc"></p>
+    <div class="hero-actions">
+      <a href="#" id="heroWatchBtn" class="btn btn-primary"><i class="fa-solid fa-play"></i> <span data-i18n="hero_watch">Voir la bande-annonce</span></a>
+      <a href="#" id="heroDetailsBtn" class="btn btn-outline"><i class="fa-solid fa-circle-info"></i> <span data-i18n="hero_add">Ajouter à ma liste</span></a>
+    </div>
+  </div>
+  <div class="hero-dots" id="heroDots"></div>
+</section>
+
+<!-- TENDANCES -->
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="section-title">🔥 <span data-i18n="sec_trending">Tendances du moment</span></h2>
+      <a href="catalog.html" class="section-link" data-i18n="sec_seeall">Voir tout →</a>
+    </div>
+    <div class="grid-cards" id="trendingGrid"></div>
+  </div>
+</section>
+
+<!-- PROCHAINES SORTIES -->
+<section class="section bg-alt">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="section-title">🎬 <span data-i18n="sec_upcoming">Prochaines sorties US</span></h2>
+      <a href="catalog.html" class="section-link" data-i18n="sec_seeall">Voir tout →</a>
+    </div>
+    <div class="grid-cards" id="upcomingGrid"></div>
+  </div>
+</section>
+
+<!-- SERIES -->
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="section-title">📺 <span data-i18n="sec_series">Séries incontournables</span></h2>
+      <a href="catalog.html?type=serie" class="section-link" data-i18n="sec_seeall">Voir tout →</a>
+    </div>
+    <div class="grid-cards" id="seriesGrid"></div>
+  </div>
+</section>
+
+<!-- BANDEAU PREMIUM -->
+<section class="section">
+  <div class="container">
+    <div class="premium-banner">
+      <div style="font-size:2.4rem;margin-bottom:10px;">👑</div>
+      <h2 data-i18n="premium_title">Débloquez l'expérience Premium</h2>
+      <p data-i18n="premium_text">Bandes-annonces en avant-première 48h, critiques exclusives, zéro publicité, quiz réservés et bien plus.</p>
+      <a href="premium.html" class="btn btn-primary"><i class="fa-solid fa-crown"></i> <span data-i18n="premium_cta">Devenir Premium</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- NEWSLETTER -->
+<section class="section-tight bg-alt">
+  <div class="container center">
+    <h3 style="font-size:1.5rem;margin-bottom:8px;" data-i18n="newsletter_title">Ne manquez aucune sortie</h3>
+    <p style="color:var(--text-2);margin-bottom:20px;" data-i18n="newsletter_text">Recevez les alertes de sorties et avant-premières.</p>
+    <form id="newsletterForm" style="display:flex;gap:10px;max-width:420px;margin:0 auto;">
+      <input type="email" id="newsletterEmail" required data-i18n-ph="newsletter_ph" placeholder="Votre adresse email" style="flex:1;padding:13px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:var(--bg-2);color:#fff;outline:none;">
+      <button class="btn btn-primary" type="submit" data-i18n="newsletter_btn">S'abonner</button>
+    </form>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('home');
+
+let allTitles = [];
+let heroIndex = 0;
+let heroItems = [];
+
+async function loadHome(){
+  try{
+    const res = await apiFetch('/api/content/titles?limit=100&sort=-popularity', { auth:false });
+    allTitles = res.data || [];
+  }catch(e){ allTitles = []; }
+
+  heroItems = allTitles.filter(t=>t.premium_exclusive).slice(0,5);
+  if(heroItems.length===0) heroItems = allTitles.slice(0,5);
+  renderHero();
+  setInterval(()=>{ heroIndex=(heroIndex+1)%heroItems.length; renderHero(); }, 6000);
+
+  renderGrid('trendingGrid', [...allTitles].sort((a,b)=>b.popularity-a.popularity).slice(0,10));
+  renderGrid('upcomingGrid', allTitles.filter(t=>t.status==='à_venir').slice(0,8));
+  renderGrid('seriesGrid', allTitles.filter(t=>t.type==='serie').slice(0,10));
+}
+
+function renderHero(){
+  if(heroItems.length===0) return;
+  const lang = getLang();
+  const item = heroItems[heroIndex];
+  document.getElementById('heroBg').style.backgroundImage = `url(${item.backdrop_url})`;
+  document.getElementById('heroTitle').textContent = lang==='en' ? item.title_en : item.title_fr;
+  document.getElementById('heroDesc').textContent = (lang==='en' ? item.synopsis_en : item.synopsis_fr || '').substring(0,180)+'...';
+  document.getElementById('heroMeta').innerHTML = `
+    <span><i class="fa-solid fa-star text-gold"></i> ${item.rating}/5</span>
+    <span><i class="fa-regular fa-calendar"></i> ${new Date(item.release_date).getFullYear()}</span>
+    <span><i class="fa-solid fa-film"></i> ${(item.genres||[]).join(', ')}</span>
+  `;
+  document.getElementById('heroWatchBtn').href = `title.html?id=${item.id}`;
+  document.getElementById('heroDetailsBtn').href = `title.html?id=${item.id}`;
+  const dotsEl = document.getElementById('heroDots');
+  dotsEl.innerHTML = heroItems.map((_,i)=>`<span class="${i===heroIndex?'active':''}" onclick="heroIndex=${i};renderHero();"></span>`).join('');
+}
+
+function renderGrid(elId, items){
+  const lang = getLang();
+  const el = document.getElementById(elId);
+  if(items.length===0){ el.innerHTML = '<p style="color:var(--text-2)">Aucun contenu disponible pour le moment.</p>'; return; }
+  el.innerHTML = items.map(item=>`
+    <a href="title.html?id=${item.id}" class="card">
+      <div class="card-poster">
+        <img src="${item.poster_url}" alt="${item.title_en}" loading="lazy">
+        ${item.status==='à_venir' ? `<span class="card-tag upcoming">${t('upcoming_tag')}</span>` : (item.premium_exclusive ? `<span class="card-tag">${t('premium_only_tag')}</span>` : '')}
+      </div>
+      <div class="card-body">
+        <h3 class="card-title">${lang==='en' ? item.title_en : item.title_fr}</h3>
+        <div class="card-info">
+          <span><i class="fa-solid fa-star text-gold"></i> ${item.rating}</span>
+          <span><i class="fa-regular fa-calendar"></i> ${new Date(item.release_date).getFullYear()}</span>
+        </div>
+      </div>
+    </a>
+  `).join('');
+}
+
+document.getElementById('newsletterForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const email = document.getElementById('newsletterEmail').value;
+  try{
+    await apiFetch('/api/content/newsletter', { method:'POST', auth:false, body:{ email, lang: getLang() } });
+    toast(getLang()==='en' ? 'Subscribed successfully!' : 'Inscription réussie !');
+    document.getElementById('newsletterEmail').value='';
+  }catch(err){ toast(err.message || 'Erreur', 'error'); }
+});
+
+document.addEventListener('langchange', loadHome);
+loadHome();
+</script>
+</body>
+</html>

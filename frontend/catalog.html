@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catalogue — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<header class="page-header">
+  <div class="container">
+    <h1 data-i18n="catalog_title">Catalogue Films & Séries US</h1>
+    <p data-i18n="catalog_sub">Explorez plus de contenus américains, filtrez par genre, année ou type.</p>
+  </div>
+</header>
+
+<section class="section-tight">
+  <div class="container">
+    <div class="filters-bar" id="typeFilters">
+      <button class="chip active" data-type="all" data-i18n="filter_all">Tous</button>
+      <button class="chip" data-type="film" data-i18n="filter_film">Films</button>
+      <button class="chip" data-type="serie" data-i18n="filter_serie">Séries</button>
+    </div>
+    <div class="filters-bar" id="genreFilters"></div>
+    <div class="grid-cards" id="catalogGrid" style="margin-top:20px;"></div>
+    <p id="emptyMsg" style="display:none;color:var(--text-2);text-align:center;padding:40px 0;">Aucun résultat trouvé.</p>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('catalog');
+
+let allTitles = [];
+let currentType = 'all';
+let currentGenre = 'all';
+let currentQuery = '';
+
+const params = new URLSearchParams(window.location.search);
+if(params.get('type')) currentType = params.get('type');
+if(params.get('q')) currentQuery = params.get('q');
+
+async function loadCatalog(){
+  try{
+    const res = await apiFetch('/api/content/titles?limit=200', { auth:false });
+    allTitles = res.data || [];
+  }catch(e){ allTitles = []; }
+
+  const genres = [...new Set(allTitles.flatMap(t=>t.genres||[]))].sort();
+  document.getElementById('genreFilters').innerHTML = `<button class="chip active" data-genre="all">${getLang()==='en'?'All genres':'Tous genres'}</button>` +
+    genres.map(g=>`<button class="chip" data-genre="${g}">${g}</button>`).join('');
+
+  document.querySelectorAll('#typeFilters .chip').forEach(btn=>{
+    btn.classList.toggle('active', btn.dataset.type===currentType);
+    btn.addEventListener('click', ()=>{ currentType = btn.dataset.type; document.querySelectorAll('#typeFilters .chip').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); render(); });
+  });
+  document.querySelectorAll('#genreFilters .chip').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ currentGenre = btn.dataset.genre; document.querySelectorAll('#genreFilters .chip').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); render(); });
+  });
+
+  render();
+}
+
+function render(){
+  const lang = getLang();
+  let filtered = allTitles.filter(item=>{
+    if(currentType!=='all' && item.type!==currentType) return false;
+    if(currentGenre!=='all' && !(item.genres||[]).includes(currentGenre)) return false;
+    if(currentQuery){
+      const q = currentQuery.toLowerCase();
+      const title = (lang==='en'?item.title_en:item.title_fr || item.title_en).toLowerCase();
+      if(!title.includes(q) && !item.title_en.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  }).sort((a,b)=>b.popularity-a.popularity);
+
+  const el = document.getElementById('catalogGrid');
+  document.getElementById('emptyMsg').style.display = filtered.length===0 ? 'block':'none';
+  el.innerHTML = filtered.map(item=>`
+    <a href="title.html?id=${item.id}" class="card">
+      <div class="card-poster">
+        <img src="${item.poster_url}" alt="${item.title_en}" loading="lazy">
+        ${item.status==='à_venir' ? `<span class="card-tag upcoming">${t('upcoming_tag')}</span>` : (item.premium_exclusive ? `<span class="card-tag">${t('premium_only_tag')}</span>` : '')}
+      </div>
+      <div class="card-body">
+        <h3 class="card-title">${lang==='en' ? item.title_en : item.title_fr}</h3>
+        <div class="card-info">
+          <span><i class="fa-solid fa-star text-gold"></i> ${item.rating}</span>
+          <span><i class="fa-regular fa-calendar"></i> ${new Date(item.release_date).getFullYear()}</span>
+        </div>
+      </div>
+    </a>
+  `).join('');
+}
+
+document.addEventListener('langchange', render);
+loadCatalog();
+</script>
+</body>
+</html>

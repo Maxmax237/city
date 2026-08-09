@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Ciné US — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<header class="page-header center">
+  <div class="container">
+    <h1>🎯 <span data-i18n="quiz_title">Quiz Ciné US</span></h1>
+    <p data-i18n="quiz_sub">Testez vos connaissances sur le cinéma et les séries américaines</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="container">
+    <div class="quiz-box" id="quizBox">
+      <div class="center" id="startScreen">
+        <div style="font-size:3rem;margin-bottom:16px;">🍿</div>
+        <p style="color:var(--text-2);margin-bottom:24px;">6 questions • 2 minutes</p>
+        <button class="btn btn-primary" onclick="startQuiz()" data-i18n="quiz_start">Commencer le quiz</button>
+      </div>
+      <div id="quizPlay" class="hidden">
+        <div class="quiz-progress"><div class="quiz-progress-bar" id="progressBar"></div></div>
+        <h3 id="questionText" style="margin-bottom:20px;font-size:1.15rem;"></h3>
+        <div id="optionsBox"></div>
+      </div>
+      <div id="quizResult" class="hidden center">
+        <div style="font-size:3rem;" id="resultEmoji"></div>
+        <h2 id="scoreText" style="margin:14px 0 6px;"></h2>
+        <p style="color:var(--text-2);margin-bottom:24px;" id="scoreMsg"></p>
+        <button class="btn btn-outline" onclick="startQuiz()">Rejouer</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('quiz');
+
+let questions = [];
+let qIndex = 0;
+let score = 0;
+
+async function fetchQuestions(){
+  try{
+    const res = await apiFetch('/api/content/quiz-questions', { auth:false });
+    questions = res.data || [];
+  }catch(e){ questions = []; }
+}
+
+function startQuiz(){
+  qIndex = 0; score = 0;
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('quizResult').classList.add('hidden');
+  document.getElementById('quizPlay').classList.remove('hidden');
+  // shuffle
+  questions = [...questions].sort(()=>Math.random()-0.5);
+  showQuestion();
+}
+
+function showQuestion(){
+  if(qIndex >= questions.length){ finishQuiz(); return; }
+  const lang = getLang();
+  const q = questions[qIndex];
+  document.getElementById('progressBar').style.width = ((qIndex)/questions.length*100)+'%';
+  document.getElementById('questionText').textContent = lang==='en' ? q.question_en : q.question_fr;
+  const opts = [
+    {key:'a', label:q.option_a}, {key:'b', label:q.option_b},
+    {key:'c', label:q.option_c}, {key:'d', label:q.option_d}
+  ];
+  const box = document.getElementById('optionsBox');
+  box.innerHTML = opts.map(o=>`<button class="quiz-option" data-key="${o.key}">${o.label}</button>`).join('');
+  box.querySelectorAll('.quiz-option').forEach(btn=>{
+    btn.addEventListener('click', ()=>answerQuestion(btn, q));
+  });
+}
+
+function answerQuestion(btn, q){
+  const box = document.getElementById('optionsBox');
+  box.querySelectorAll('.quiz-option').forEach(b=>{
+    b.disabled = true;
+    if(b.dataset.key === q.correct) b.classList.add('correct');
+    else if(b === btn) b.classList.add('wrong');
+  });
+  if(btn.dataset.key === q.correct) score++;
+  setTimeout(()=>{ qIndex++; showQuestion(); }, 1100);
+}
+
+function finishQuiz(){
+  document.getElementById('quizPlay').classList.add('hidden');
+  document.getElementById('quizResult').classList.remove('hidden');
+  const pct = Math.round((score/questions.length)*100);
+  document.getElementById('resultEmoji').textContent = pct>=80 ? '🏆' : pct>=50 ? '🎬' : '🍿';
+  document.getElementById('scoreText').textContent = `${t('quiz_score')} : ${score}/${questions.length}`;
+  document.getElementById('scoreMsg').textContent = pct>=80
+    ? (getLang()==='en' ? 'You are a true cinema expert!' : 'Vous êtes un véritable expert du cinéma !')
+    : pct>=50 ? (getLang()==='en' ? 'Not bad! Keep exploring.' : 'Pas mal ! Continuez à explorer.')
+    : (getLang()==='en' ? 'Time to catch up on some movies!' : "Il est temps de rattraper quelques films !");
+}
+
+fetchQuestions();
+</script>
+</body>
+</html>

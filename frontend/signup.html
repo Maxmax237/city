@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inscription — CineUS Premium</title>
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2503/2503508.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="topbar-mount"></div>
+<div id="navbar-mount"></div>
+
+<div class="form-page">
+  <h2 data-i18n="signup_title" style="margin-bottom:6px;">Créer un compte</h2>
+  <p style="color:var(--text-2);margin-bottom:24px;font-size:.9rem;" data-i18n="signup_sub">Rejoignez la communauté CineUS Premium</p>
+  <div class="alert alert-error" id="errBox"></div>
+  <form id="signupForm">
+    <div class="form-group">
+      <label data-i18n="signup_name">Nom complet</label>
+      <input type="text" id="name" required>
+    </div>
+    <div class="form-group">
+      <label data-i18n="signup_email">Adresse email</label>
+      <input type="email" id="email" required>
+    </div>
+    <div class="form-group">
+      <label data-i18n="signup_phone">Téléphone (optionnel)</label>
+      <input type="tel" id="phone" placeholder="+237...">
+    </div>
+    <div class="form-group">
+      <label data-i18n="signup_pass">Mot de passe</label>
+      <input type="password" id="password" required minlength="6" autocomplete="new-password">
+    </div>
+    <button type="submit" class="btn btn-primary btn-block" data-i18n="signup_btn">Créer mon compte</button>
+  </form>
+  <p class="form-note"><span data-i18n="signup_hasaccount">Déjà membre ?</span> <a href="login.html" data-i18n="nav_login">Se connecter</a></p>
+</div>
+
+<div id="footer-mount"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/main.js"></script>
+<script>
+mountLayout('');
+
+document.getElementById('signupForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim().toLowerCase();
+  const phone = document.getElementById('phone').value.trim();
+  const password = document.getElementById('password').value;
+  const errBox = document.getElementById('errBox');
+  errBox.classList.remove('show');
+
+  try{
+    const { token, user } = await apiFetch('/api/auth/register', {
+      method: 'POST', auth: false,
+      body: { name, email, phone, password, preferred_lang: getLang() }
+    });
+    setSession(token, user);
+    toast(getLang()==='en' ? 'Account created successfully!' : 'Compte créé avec succès !');
+    setTimeout(()=>window.location.href='profile.html', 900);
+  }catch(err){
+    errBox.textContent = err.message || (getLang()==='en' ? 'Error, please try again.' : 'Erreur, veuillez réessayer.');
+    errBox.classList.add('show');
+  }
+});
+
+</script>
+</body>
+</html>

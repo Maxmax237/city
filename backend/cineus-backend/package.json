@@ -1,0 +1,29 @@
+{
+  "name": "cineus-payments-backend",
+  "version": "1.0.0",
+  "description": "Backend de paiement et de gestion d'abonnements pour CineUS Premium (essai gratuit, journalier, hebdomadaire, mensuel, annuel) avec webhook de confirmation, compatible CinetPay et Monetbil.",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "expire-check": "node src/jobs/expireSubscriptions.js",
+    "seed": "node src/seed.js",
+    "hash-password": "node src/scripts/hashPassword.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "jsonwebtoken": "^9.0.2",
+    "node-cron": "^3.0.3",
+    "node-fetch": "^2.7.0",
+    "uuid": "^9.0.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
