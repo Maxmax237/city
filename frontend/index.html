@@ -165,7 +165,6 @@ document.getElementById('newsletterForm').addEventListener('submit', async (e)=>
     document.getElementById('newsletterEmail').value='';
   }catch(err){ toast(err.message || 'Erreur', 'error'); }
 });
-
 document.addEventListener('langchange', loadHome);
 loadHome();
 </script>
